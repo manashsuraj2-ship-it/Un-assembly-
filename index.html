@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nation Play – UN Dashboard</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: url('https://iili.io/BZEsvJ1.png') no-repeat center center fixed;
+            background-size: cover;
+            color: #f0f0f0;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+        }
+        /* Dark overlay for better text readability */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: -1;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+        header {
+            text-align: center;
+            padding: 20px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 20px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(5px);
+        }
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(135deg, #ffd966, #ffb347);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .dashboard {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+        .card {
+            background: rgba(30, 41, 59, 0.9);
+            backdrop-filter: blur(8px);
+            border-radius: 24px;
+            padding: 20px;
+            width: 280px;
+            text-align: center;
+            transition: 0.3s;
+            border: 1px solid rgba(255,255,255,0.2);
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            background: rgba(51, 65, 85, 0.9);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+        .card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+        .card p {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+        .panel {
+            background: rgba(0,0,0,0.5);
+            border-radius: 24px;
+            padding: 25px;
+            margin-top: 20px;
+            display: none;
+        }
+        .panel.active {
+            display: block;
+        }
+        .un-list {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 20px;
+            margin: 20px 0;
+        }
+        .un-list h3 {
+            color: #ffd966;
+            margin-bottom: 15px;
+        }
+        .un-list ul {
+            list-style: none;
+            padding-left: 10px;
+        }
+        .un-list li {
+            margin: 8px 0;
+            padding: 5px 10px;
+            background: #1e293b;
+            border-radius: 10px;
+        }
+        .progress-img {
+            max-width: 100%;
+            border-radius: 20px;
+            margin: 20px 0;
+            border: 2px solid #ffd966;
+        }
+        button {
+            background: #ffb347;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #ff9f1c;
+            transform: scale(1.02);
+        }
+        textarea, input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 12px;
+            border: none;
+            background: #1e293b;
+            color: white;
+            font-size: 1rem;
+        }
+        .admin-section {
+            border-top: 2px solid #ffb347;
+            margin-top: 20px;
+            padding-top: 20px;
+        }
+        .tutorial {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 20px;
+            line-height: 1.6;
+            margin-top: 20px;
+        }
+        .tutorial h3 {
+            color: #ffd966;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            opacity: 0.7;
+            font-size: 0.8rem;
+        }
+        .password-input {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .password-input input {
+            flex: 1;
+        }
+        .error {
+            color: #ff8a8a;
+            margin-top: 10px;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🌍 Nation Play – UN Council</h1>
+        <p>Official Dashboard | Geopolitical Roleplay</p>
+    </header>
+
+    <!-- Dashboard Buttons -->
+    <div class="dashboard">
+        <div class="card" id="tutorialBtn">
+            <h3>📘 Tutorial</h3>
+            <p>How to play Nation Play</p>
+        </div>
+        <div class="card" id="unMembersBtn">
+            <h3>🇺🇳 UN Members</h3>
+            <p>List of all members & permanent members</p>
+        </div>
+        <div class="card" id="progressBtn">
+            <h3>📊 UN Session Progress</h3>
+            <p>Current session report & image</p>
+        </div>
+        <div class="card" id="adminBtn">
+            <h3>🔐 Admin Panel</h3>
+            <p>Edit UN data (password protected)</p>
+        </div>
+    </div>
+
+    <!-- Dynamic Panels -->
+    <div id="tutorialPanel" class="panel">
+        <h2>🎮 How to Play Nation Play</h2>
+        <div class="tutorial">
+            <h3>🏛️ Creating Your Country</h3>
+            <p>Use <code>/country create [name] [ruling party] [flag_url]</code> on Discord. Start with 25,000 coins.</p>
+            <h3>🌍 Claim a Continent</h3>
+            <p>Use <code>/continent move</code> to join Asia, Africa, or Europe. You can change later.</p>
+            <h3>🏙️ Build Cities & Houses</h3>
+            <p><code>/city build [name] [government] [size]</code> – cities generate population. Build houses with <code>/city build_house</code>.</p>
+            <h3>💰 Economy & Taxes</h3>
+            <p>Set tax rate up to 100% (<code>/tax setrate [%]</code>). Collect taxes every 24h (<code>/tax collect</code>).</p>
+            <h3>🏭 Industry & Market</h3>
+            <p>Buy buildings (<code>/industry buy</code>), pay expenses (<code>/industry expenses</code>), then collect production (<code>/industry collect</code>). Sell/buy resources on global market.</p>
+            <h3>⚔️ Military & War</h3>
+            <p>Buy units (<code>/military buy</code>), declare war (<code>/war declare @user</code>), and make moves (<code>/war move</code>).</p>
+            <h3>🤝 Trade & Aid</h3>
+            <p>List resources on trade market (<code>/trade sell</code>) or send aid directly (<code>/aid give @user resource quantity</code>).</p>
+            <p><strong>Tip:</strong> All commands use slash (<code>/</code>) on Discord. Use <code>/help</code> for details.</p>
+        </div>
+        <button onclick="closeAllPanels()">Close</button>
+    </div>
+
+    <div id="unMembersPanel" class="panel">
+        <h2>🇺🇳 United Nations Members</h2>
+        <div class="un-list">
+            <h3>📋 All UN Members</h3>
+            <ul id="unMembersList"></ul>
+        </div>
+        <div class="un-list">
+            <h3>⭐ Permanent Members (P5)</h3>
+            <ul id="permMembersList"></ul>
+        </div>
+        <button onclick="closeAllPanels()">Close</button>
+    </div>
+
+    <div id="progressPanel" class="panel">
+        <h2>📈 UN Session Progress Report</h2>
+        <div id="progressContent">
+            <img id="progressImage" class="progress-img" alt="UN Progress Report">
+            <p id="progressText">Loading...</p>
+        </div>
+        <button onclick="closeAllPanels()">Close</button>
+    </div>
+
+    <div id="adminPanel" class="panel">
+        <h2>🔐 Admin Access</h2>
+        <div id="adminLogin">
+            <div class="password-input">
+                <input type="password" id="adminPassword" placeholder="Enter admin password">
+                <button id="verifyAdmin">Login</button>
+            </div>
+            <div id="adminError" class="error"></div>
+        </div>
+        <div id="adminControls" style="display: none;">
+            <h3>✏️ Edit UN Data</h3>
+            <label>UN Members (one per line):</label>
+            <textarea id="editUNMembers" rows="5" placeholder="Country 1\nCountry 2\n..."></textarea>
+            <label>Permanent Members (one per line):</label>
+            <textarea id="editPermMembers" rows="3" placeholder="USA\nChina\nRussia\nFrance\nUK"></textarea>
+            <label>Progress Report Image URL (PNG/GIF):</label>
+            <input type="text" id="editProgressImage" placeholder="https://...">
+            <label>Progress Report Text (optional):</label>
+            <textarea id="editProgressText" rows="3" placeholder="Summary of latest UN session..."></textarea>
+            <button id="saveDataBtn">💾 Save Changes to Database</button>
+            <div id="saveMessage" class="error"></div>
+            <button onclick="closeAllPanels()">Close</button>
+        </div>
+    </div>
+
+    <div class="footer">
+        Nation Play Bot | Data stored in Firebase | Admin password protected
+    </div>
+</div>
+
+<script>
+    // Firebase configuration (provided)
+    const firebaseConfig = {
+        apiKey: "AIzaSyAbHT-riSeCPY9ciZzXlu2SGqov81k0abo",
+        authDomain: "election-game-72b29.firebaseapp.com",
+        databaseURL: "https://election-game-72b29-default-rtdb.firebaseio.com",
+        projectId: "election-game-72b29",
+        storageBucket: "election-game-72b29.firebasestorage.app",
+        messagingSenderId: "196898428884",
+        appId: "1:196898428884:web:7026906951a8660183a841"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // Reference to data node (you can change path)
+    const unDataRef = database.ref('unData');
+
+    // Default data structure
+    const defaultData = {
+        unMembers: ["United States", "China", "Russia", "United Kingdom", "France", "Germany", "India", "Japan", "Brazil", "South Africa"],
+        permanentMembers: ["United States", "China", "Russia", "United Kingdom", "France"],
+        progressImage: "https://cdn.discordapp.com/attachments/1440383127754248203/1501494164439699466/360_F_155667610_43ATApKYqwpm81rwFErjAkzy7HDjb53W.jpg?ex=69fc46e9&is=69faf569&hm=e1fe4073a2f44c2c7bfdef4a355575e517a59913c26130d88790a4ca37c432e2&",
+        progressText: "Current UN session: Debate on climate change and global security reforms. Next vote scheduled for next week."
+    };
+
+    // Load and display data
+    function loadAndDisplay() {
+        unDataRef.once('value', (snapshot) => {
+            let data = snapshot.val();
+            if (!data) {
+                // Initialize with default if empty
+                unDataRef.set(defaultData);
+                data = defaultData;
+            }
+            // Update UI
+            displayUNMembers(data.unMembers || []);
+            displayPermMembers(data.permanentMembers || []);
+            displayProgress(data.progressImage || "", data.progressText || "");
+            // Fill admin fields if logged in
+            if (adminLoggedIn) {
+                document.getElementById('editUNMembers').value = (data.unMembers || []).join('\n');
+                document.getElementById('editPermMembers').value = (data.permanentMembers || []).join('\n');
+                document.getElementById('editProgressImage').value = data.progressImage || "";
+                document.getElementById('editProgressText').value = data.progressText || "";
+            }
+        });
+    }
+
+    function displayUNMembers(members) {
+        const ul = document.getElementById('unMembersList');
+        ul.innerHTML = '';
+        members.forEach(m => {
+            const li = document.createElement('li');
+            li.textContent = m;
+            ul.appendChild(li);
+        });
+    }
+
+    function displayPermMembers(members) {
+        const ul = document.getElementById('permMembersList');
+        ul.innerHTML = '';
+        members.forEach(m => {
+            const li = document.createElement('li');
+            li.textContent = m;
+            ul.appendChild(li);
+        });
+    }
+
+    function displayProgress(imgUrl, text) {
+        const img = document.getElementById('progressImage');
+        if (imgUrl && imgUrl.trim() !== "") {
+            img.src = imgUrl;
+            img.style.display = "block";
+        } else {
+            img.style.display = "none";
+        }
+        const p = document.getElementById('progressText');
+        p.textContent = text || "No progress report available.";
+    }
+
+    // Admin authentication
+    let adminLoggedIn = false;
+    const correctPassword = "manash_chor_hai";
+
+    document.getElementById('verifyAdmin').addEventListener('click', () => {
+        const pwd = document.getElementById('adminPassword').value;
+        if (pwd === correctPassword) {
+            adminLoggedIn = true;
+            document.getElementById('adminLogin').style.display = 'none';
+            document.getElementById('adminControls').style.display = 'block';
+            document.getElementById('adminError').innerText = '';
+            // Load current data into admin fields
+            unDataRef.once('value', (snapshot) => {
+                let data = snapshot.val() || defaultData;
+                document.getElementById('editUNMembers').value = (data.unMembers || []).join('\n');
+                document.getElementById('editPermMembers').value = (data.permanentMembers || []).join('\n');
+                document.getElementById('editProgressImage').value = data.progressImage || "";
+                document.getElementById('editProgressText').value = data.progressText || "";
+            });
+        } else {
+            document.getElementById('adminError').innerText = '❌ Incorrect password. Access denied.';
+        }
+    });
+
+    // Save admin changes
+    document.getElementById('saveDataBtn').addEventListener('click', () => {
+        if (!adminLoggedIn) return;
+        const unMembersRaw = document.getElementById('editUNMembers').value;
+        const permMembersRaw = document.getElementById('editPermMembers').value;
+        const progressImg = document.getElementById('editProgressImage').value;
+        const progressTxt = document.getElementById('editProgressText').value;
+
+        const unMembers = unMembersRaw.split('\n').filter(line => line.trim() !== "");
+        const permMembers = permMembersRaw.split('\n').filter(line => line.trim() !== "");
+
+        const newData = {
+            unMembers: unMembers,
+            permanentMembers: permMembers,
+            progressImage: progressImg,
+            progressText: progressTxt
+        };
+        unDataRef.set(newData).then(() => {
+            document.getElementById('saveMessage').innerText = '✅ Data saved successfully!';
+            setTimeout(() => { document.getElementById('saveMessage').innerText = ''; }, 3000);
+            loadAndDisplay(); // refresh public views
+        }).catch(err => {
+            document.getElementById('saveMessage').innerText = '❌ Error saving: ' + err.message;
+        });
+    });
+
+    // Panel toggling
+    function closeAllPanels() {
+        const panels = ['tutorialPanel', 'unMembersPanel', 'progressPanel', 'adminPanel'];
+        panels.forEach(pid => {
+            document.getElementById(pid).classList.remove('active');
+        });
+        // if admin panel, reset login view if not logged in
+        if (!adminLoggedIn) {
+            document.getElementById('adminLogin').style.display = 'flex';
+            document.getElementById('adminControls').style.display = 'none';
+            document.getElementById('adminPassword').value = '';
+        }
+    }
+
+    function openPanel(panelId) {
+        closeAllPanels();
+        document.getElementById(panelId).classList.add('active');
+        // If opening progress panel, reload data
+        if (panelId === 'progressPanel' || panelId === 'unMembersPanel') {
+            loadAndDisplay();
+        }
+    }
+
+    // Event listeners for cards
+    document.getElementById('tutorialBtn').addEventListener('click', () => openPanel('tutorialPanel'));
+    document.getElementById('unMembersBtn').addEventListener('click', () => openPanel('unMembersPanel'));
+    document.getElementById('progressBtn').addEventListener('click', () => openPanel('progressPanel'));
+    document.getElementById('adminBtn').addEventListener('click', () => openPanel('adminPanel'));
+
+    // Initial load
+    loadAndDisplay();
+    // Auto-refresh every 30 seconds for realtime updates
+    setInterval(loadAndDisplay, 30000);
+</script>
+</body>
+</html>
